@@ -8,10 +8,13 @@ import { useWatchlistStore } from '../../../common/stores/watchlist';
 import { useNotificationsStore } from '../../../common/stores/notifications';
 import {
   HOLDING_GROUP_EMPTY_TEXT,
+  HOLDING_GROUP_ID_CURRENT,
+  HOLDING_GROUP_ID_HISTORY,
   WATCHLIST_DEFAULT_SORT_MODE,
   WATCHLIST_GROUP_DRAG_ANIMATION_MS,
   WATCHLIST_GROUP_DRAG_GROUP,
   WATCHLIST_GROUP_EMPTY_TEXT,
+  WATCHLIST_HOLDING_REFRESH_TITLE,
   WATCHLIST_SORT_MODE_CYCLE,
   WATCHLIST_SORT_MODE_ICON,
   WATCHLIST_SORT_MODE_TITLE,
@@ -53,13 +56,17 @@ import type { RegisteredStockRowAction, StockRowTarget } from '../../../common/t
  * ②「当前持仓 / 历史持有」两个账本联动分组为受保护分组——无改名 / 添加 / 批量入口、
  * 卡片无移除按钮、组内与跨列拖拽均被拦下，内容随账户分析本地流水回放刷新；
  * ③卡片名称前新增个股标签圆点（真身 = 盯盘插件 watch:tags 服务的分类颜色映射，
- * 与任务栏小组件气泡实时互通），点击循环切色
+ * 与任务栏小组件气泡实时互通），点击循环切色。
+ * 2026-12-02 起新增：④账本联动组列头「刷新」icon（王总指定）——KeepAlive 页面
+ * 激活时只回放一次，账户分析页刚同步完的数据可点列头刷新手动重放（两组共用同一快照）
  */
 const props = defineProps<{
   /** 展示的分组列表（已按分组设置排序并过滤隐藏） */
   groups: WatchlistGroup[];
   /** 报价映射（key 为 FullQuote.code 原始形态；与分组表格共用同一份快照） */
   quotesMap: Record<string, FullQuote>;
+  /** 账本联动分组是否刷新中（列头刷新按钮旋转态；进行中禁点） */
+  holdingRefreshing?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -73,6 +80,8 @@ const emit = defineEmits<{
   batchAdd: [groupId: string];
   /** 点击列头「重命名」icon（由宿主打开重命名弹窗；受保护分组不出现入口） */
   rename: [groupId: string];
+  /** 点击账本联动组列头「刷新」icon（由宿主重新回放本地账本流水，2026-12-02 王总指定） */
+  refreshHolding: [];
 }>();
 
 const watchlistStore = useWatchlistStore();
@@ -242,6 +251,14 @@ const isProtectedGroup = (group: WatchlistGroup): boolean =>
   isProtectedWatchlistGroup(group.id);
 
 /**
+ * 是否账本联动分组（当前持仓 / 历史持有：列头出现刷新入口，内容随账本流水回放刷新）
+ * @param group 分组
+ * @returns 是否账本联动分组
+ */
+const isHoldingGroup = (group: WatchlistGroup): boolean =>
+  group.id === HOLDING_GROUP_ID_CURRENT || group.id === HOLDING_GROUP_ID_HISTORY;
+
+/**
  * 分组空态文案（账本联动组提示去账户分析同步，普通分组引导拖拽）
  * @param group 分组
  * @returns 空态文案
@@ -357,6 +374,19 @@ const onStocksReorder = (group: WatchlistGroup, stocks: WatchlistStock[]): void 
           {{ group.name }}（{{ group.stocks.length }}）
         </h2>
         <span class="flex shrink-0 items-center gap-0.5">
+          <!-- 刷新持仓分组（账本联动组专用：重新回放本地账本流水；进行中旋转且禁点） -->
+          <button
+            v-if="isHoldingGroup(group)"
+            type="button"
+            data-track="WATCHLIST_HOLDING_REFRESH"
+            class="pressable rounded p-1 text-text-tertiary hover:bg-flat-weak hover:text-text active:scale-90"
+            :disabled="holdingRefreshing"
+            :title="WATCHLIST_HOLDING_REFRESH_TITLE"
+            :aria-label="WATCHLIST_HOLDING_REFRESH_TITLE"
+            @click="emit('refreshHolding')"
+          >
+            <MenuIcon name="refresh" :size="14" :class="{ 'animate-spin': holdingRefreshing }" />
+          </button>
           <!-- 重命名（受保护分组不出现入口：默认组与账本联动组名称不可改） -->
           <button
             v-if="!isProtectedGroup(group)"

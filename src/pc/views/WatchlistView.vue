@@ -91,8 +91,15 @@ usePolling({
 // 页面每次激活时从本地缓存重放一次 —— 只读 SQLite / localStorage 两级缓存，
 // 绝不触发上游同步，想要新数据先到「账户分析」页同步账本
 
+/** 账本联动分组刷新中（列头刷新按钮旋转态；进行中的重复触发直接跳过） */
+const holdingRefreshing = ref(false);
+
 /** 刷新账本联动分组内容（失败时浮窗提示并保持上次结果） */
 const refreshHoldingGroups = async (): Promise<void> => {
+  if (holdingRefreshing.value) {
+    return;
+  }
+  holdingRefreshing.value = true;
   try {
     const snapshot = await loadTzzbHoldingStocks();
     watchlistStore.applyHoldingSnapshot(snapshot);
@@ -105,7 +112,14 @@ const refreshHoldingGroups = async (): Promise<void> => {
       source: NOTIFY_SOURCE_WATCHLIST,
       dedupeKey: 'watchlist-holding-refresh-failed',
     });
+  } finally {
+    holdingRefreshing.value = false;
   }
+};
+
+/** 列头「刷新」按钮（当前持仓 / 历史持有共用同一份回放快照，点任一处两组都更新） */
+const onRefreshHolding = (): void => {
+  void refreshHoldingGroups();
 };
 
 // KeepAlive 页面：onActivated 首次挂载即触发，回访时重新回放（账户分析页可能刚同步过）
@@ -493,11 +507,13 @@ const onConfirmStockGroups = (groupIds: string[]): void => {
       class="min-h-0 flex-1"
       :groups="visibleGroups"
       :quotes-map="quotesMap"
+      :holding-refreshing="holdingRefreshing"
       @edit="onEditStockGroups"
       @remove="onRemoveStock"
       @add="onColumnAdd"
       @batch-add="onColumnBatchAdd"
       @rename="onRenameGroupOpen"
+      @refresh-holding="onRefreshHolding"
     />
 
     <!-- 页头「分组设置」弹窗（拖拽排序 + 勾选显隐 + 删除入口） -->

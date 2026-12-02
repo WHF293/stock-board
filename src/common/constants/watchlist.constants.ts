@@ -49,6 +49,10 @@ export const HOLDING_SNAPSHOT_FAILED_NOTIFY = {
   body: '读取本地账本流水失败，分组内容保持上次结果',
 } as const;
 
+/** 账本联动分组列头刷新按钮提示文案（2026-12-02 王总指定：手动重放入口） */
+export const WATCHLIST_HOLDING_REFRESH_TITLE =
+  '刷新持仓分组（重新读取本地账本缓存，不触发上游同步）';
+
 /** 自选股卡片标签圆点提示文案（与盯盘小组件气泡的圆点口径一致） */
 export const WATCHLIST_TAG_DOT_TITLE = '点击切换分类颜色（持仓 / 关注 / 其他）';
 
